@@ -124,7 +124,7 @@ def globalDirectorySearch(parameters: dict, csvOrgAdminList) -> (str, OutlookMai
             helperparams = {"PROJECT_ID": config.project().projectID(),
                             "ORG_NAME": companyname,
                             "LAST_NAME": username.split(' ')[-1]}
-            urlhelper = config.env() + "/hub/index.html?mainTarget=" + quote_plus("/SearchDirectory?DIRECTORY=ACONEX&") + quote_plus(urlencode(helperparams))
+            urlhelper = config.env() + "/hub/i.html?mainTarget=" + quote_plus("/SearchDirectory?DIRECTORY=ACONEX&") + quote_plus(urlencode(helperparams))
             webbrowser.open(urlhelper)
             input("Opening link, please add them to the required project...")
             return "rerun", None
@@ -210,7 +210,7 @@ def global_directory_search(csvOrgAdminList, parameters: dict) -> (str, OutlookM
             helperparams = {"PROJECT_ID": config.project().projectID(),
                             "ORG_NAME": companyname,
                             "LAST_NAME": username.split(' ')[-1]}
-            urlhelper = config.env() + "/hub/index.html?mainTarget=" + quote_plus("/SearchDirectory?DIRECTORY=ACONEX&") + quote_plus(urlencode(helperparams))
+            urlhelper = config.env() + "/hub/i.html?mainTarget=" + quote_plus("/SearchDirectory?DIRECTORY=ACONEX&") + quote_plus(urlencode(helperparams))
             webbrowser.open(urlhelper)
             input("Opening link, please add them to the required project...")
             return "rerun", None
@@ -917,7 +917,7 @@ def createExcel(fname : str, dirCreator : dict):
                        sheet_name="Subcontractors",
                        header=True,
                        startrow=0,
-                       index=False)  # no index col
+                       index=False)  # no i col
 
     workbook = writer.book
     worksheet = writer.sheets["Subcontractors"]

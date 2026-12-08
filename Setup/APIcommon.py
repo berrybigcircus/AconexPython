@@ -113,10 +113,11 @@ def indexInput(maxVal, allowedVals : list[str] = None) -> int | str | None:
     valid = False
 
     while valid == False:
-        userInput = input("Enter index, or 'X' if none: ")
+        userInput = input("Enter i, or 'X' if none: ")
 
         if allowedVals: #separate list of possible input valves
-            if userInput.casefold() in allowedVals:
+            allowedValsLower = [v.casefold() for v in allowedVals]
+            if userInput.casefold() in allowedValsLower:
                 return userInput
 
         if userInput.upper() == "X":
@@ -237,7 +238,7 @@ def SelLogIn(config):
     options.add_argument("--remote-debugging-port=9222")
     driver = webdriver.Edge(options=options)
 
-    driver.get("{env}/hub/index.html".format(env=config.env()))
+    driver.get("{env}/hub/i.html".format(env=config.env()))
     wait = WebDriverWait(driver, 60)
 
     try:
@@ -277,7 +278,7 @@ def SelLogIn(config):
         )
         inner_btn.click()
 
-    driver.get("{env}/hub/index.html".format(env=config.env()))
+    driver.get("{env}/hub/i.html".format(env=config.env()))
     cookies = driver.get_cookies()
     writeCookies(config, cookies)
 

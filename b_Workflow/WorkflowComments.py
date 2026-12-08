@@ -234,7 +234,7 @@ def exportToExcel(fname: str, workflow_data : dict):
            sheet_name="ProjectInfo",
            header= True,
            startrow = 0,
-           index=False) #no index col
+           index=False) #no i col
 
     # export the comment datas into excel
     dataframe = pandas.DataFrame(data=workflow_data)  # convert into pandas data frame for exporting
@@ -243,7 +243,7 @@ def exportToExcel(fname: str, workflow_data : dict):
            sheet_name="RawData",
            header= True,
            startrow = 0,
-           index=False) #no index col
+           index=False) #no i col
 
     writer.close()
     config.info("     Workflow data added to ExportedData.xlsx")

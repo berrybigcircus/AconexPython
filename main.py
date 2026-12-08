@@ -12,6 +12,9 @@ from e_DocUpdating import RelatedItems
 
 import time
 
+from g_Packages import Packages, OMDownloader
+
+
 def getProjects():
     init(UK1setup.bearer, UK1setup.env, debug=None)  # No project
     getAllProjects.main()
@@ -52,19 +55,8 @@ def MailMain():
     #ImportFromExcel.main(False)
     #OutlookChecker.main()
 
-#load all MOJ RFI trackers
-def mojRFIs():
-    # init(UK1setup.bearer, UK1setup.env, debug=,,)
-    # RFITracker.main()
-
-    init(UK1setup.bearer, UK1setup.env, debug=["HMCTS Nottingham", "268458266", "9910"])
-    #RFITracker.main()
-
-    # init(UK1setup.bearer, UK1setup.env, debug=["HMCTS Telford", "268459032", "9661"])
-    # RFITracker.main()
-    #
-    # init(UK1setup.bearer, UK1setup.env, debug=["HMCTS Lincoln", "268459033", "9907"])
-    # RFITracker.main()
+def PackagesMain():
+    OMDownloader.main()
 #run
 def main():
     #getProjects()
@@ -76,10 +68,12 @@ def main():
     #init(UK1setup.bearer, UK1setup.env, debug=["Stechford Police","268456391", "SPR"]) #Stechford
     #init(UK1setup.bearer, UK1setup.env, debug=["NUHT Community Diagnostics Centre", "268456728", "CDC"]) #CDC
     #init(UK1setup.bearer, UK1setup.env, debug=["MTP", "268457782", "MTP"])
-    init(UK1setup.bearer, UK1setup.env, debug=[]) #Select project
+    init(UK1setup.bearer, UK1setup.env, debug=["TWZ", "268456598", "Twycross Zoo"])
+    #init(UK1setup.bearer, UK1setup.env, debug=[]) #Select project
 
-    #RUN PACKAGES
-    directoryMain(createdirectory=True)
+    #RUN
+    #directoryMain(createdirectory=True)
+    PackagesMain()
     #WFCommsMain()
     #fieldMain()
     # docMain()

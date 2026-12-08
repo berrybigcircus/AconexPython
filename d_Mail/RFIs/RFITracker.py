@@ -95,14 +95,14 @@ def exportToExcel(filename, mailData):
            sheet_name="ProjectInfo",
            header= True,
            startrow = 0,
-           index=False) #no index col
+           index=False) #no i col
 
     dataframe = pandas.DataFrame(data=mailData)  # convert into pandas data frame for exporting
     dataframe.to_excel(writer,
                        sheet_name="RawData",
                        header=True,
                        startrow=0,
-                       index=False)  # no index col
+                       index=False)  # no i col
 
     writer.close()
     config.logger.info("     Mail data added to " + filename)

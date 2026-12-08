@@ -66,7 +66,7 @@ def searchForDocs(config, searchTerm: str, returnfields: str, show_doc_history :
 
 
 def getDocumentLink(config, trackingid):
-    #docsearchlink = "{env}/hub/index.html?mainTarget=%2FSearchControlledDoc%3FSEARCH_ACTION%3D15%26tab%3D1%26searchMode%3D1%26searchQuery%3Did%3A{docid}".format(env=env, docid=docid)
+    #docsearchlink = "{env}/hub/i.html?mainTarget=%2FSearchControlledDoc%3FSEARCH_ACTION%3D15%26tab%3D1%26searchMode%3D1%26searchQuery%3Did%3A{docid}".format(env=env, docid=docid)
     docsearchlink = "{env}/ViewDoc?trackingid={tid}&projectid={pid}&cversion=1&tab=0".format(env=config.env(), tid=trackingid, pid=config.project().projectID())
     webbrowser.open(docsearchlink)
 
@@ -243,7 +243,7 @@ def registerTransmittal(config, docid: str):
 
     config.logger.info("Transmittal drafted")
     draftedMailId = ET.fromstring(response.text.strip()).find('NewMailId').text
-    draftMailURL = config.env() + "/rsrc/20250422.1347/en_AU_DOC/mail/view/index.html#/" + config.project().projectID() + "/" + draftedMailId
+    draftMailURL = config.env() + "/rsrc/20250422.1347/en_AU_DOC/mail/view/i.html#/" + config.project().projectID() + "/" + draftedMailId
 
     openDraftLink(config, response.text)
     #sendDraft(draftMailURL) TODO
