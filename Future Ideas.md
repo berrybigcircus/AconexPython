@@ -12,6 +12,7 @@
 
 # [b_Workflow](https://github.com/spiritedgravity/AconexPython/tree/master/b_Workflow "b_Workflow")
 - [ ] 🔴 Optimise
+- [ ] 🔵 Automatically pull out comments from in progress workflows 
 - [ ] Put the workflow comment into the comment box in the doc register. Use a project field as it has a larger character limit than WF comments box
 
 # [c_Field](https://github.com/spiritedgravity/AconexPython/tree/master/c_Field "c_Field")
@@ -56,7 +57,7 @@
 - [ ] Auto-set the ‘milestone date’ field to the drawing’s revision date
 - [ ] 🔵 Take Document Submittal, download files, OCR the files, find the document number / title / rev, auto upload
     - [ ] Auto-upload audit from email. OCR to get score
-- [ ] 🔵 General better tagging, create set of keywords for drawings? Classifier / bag of words?  
+- [ ] 🔵 General better tagging, create set of keywords for drawings? Classifier / bag of words?  AI connection to help find files on Aconex?
 
 # [f_AutoMail/EW](https://github.com/spiritedgravity/AconexPython/tree/master/f_AutoMail/EW "This path skips through empty directories")
 - [ ] 🔵🔴 Bulk register mail from excel template
