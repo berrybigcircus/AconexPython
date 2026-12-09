@@ -53,7 +53,13 @@ def getAPIFile(url, headers, explanation):
     response = session.get(url, headers=headers)
     # validate get request
     if response.status_code != 200:
-        print("There was an error %s. %d %s" % (explanation, response.status_code, response.reason))
+        if response.text:
+            errorxml = ET.fromstring(response.text)
+            code = errorxml.find("ErrorCode").text
+            if code == "CANNOT_DOWNLOAD_EMPTY_DOCUMENT":
+                print("File is placeholder, skipping...")
+        else:
+            print("There was an error %s. %d %s" % (explanation, response.status_code, response.reason))
         return None
     return response
 
@@ -64,11 +70,10 @@ def putAPIResponse(url, headers, body=None, explanation=""):
         response = session.put(url, headers=headers, json=body)
 
     # validate request
-    if response.status_code != 200:
+    if response.status_code != 200 and response.status_code != 201:
         print("There was an error %s. %d %s" % (explanation, response.status_code, response.reason))
-    else:
-        print(response.status_code)
-    print(response.text)
+
+    return response
 
 def postAPIResponse(url, headers, body=None, explanation="") -> str:
     if body is None:

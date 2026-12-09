@@ -155,6 +155,9 @@ class Project():
     def getRoomCoordsLocation(self) -> str:
         return "{}\\c_Field\\GeotaggedPhotos\\{}RoomCoords.csv".format(self.folderroot, self.projectCodePrefix())
 
+    def getPackageDownloadPath(self) -> str:
+        return "{}\\g_Packages\\Downloaded\\{}\\".format(self.folderroot, self.projectCode())
+
 
 def projectSelection(debug: [] = []) -> Project:
     if len(debug) > 0:

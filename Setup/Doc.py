@@ -1,4 +1,6 @@
 import datetime
+import os
+import re
 import time
 import webbrowser
 from base64 import b64encode
@@ -7,7 +9,7 @@ from xml.etree.ElementTree import Element
 
 import requests
 
-from Setup.APIcommon import getPages, postAPIFile, et_findtagtext, session
+from Setup.APIcommon import getPages, postAPIFile, et_findtagtext, session, getAPIResponse, getAPIFile
 from Setup.Directory import findMailingGroups, addUserIds
 from Setup.FormField import AconexFormField, createxmltemplate
 from Setup.Mail import openDraftLink
@@ -40,8 +42,8 @@ class DocFormField(AconexFormField):
             raise ValueError("Multiple matching search fields found for a document field")
 
 
-def searchForDoc(config, searchTerm : str, returnfields : str) -> Element | None:
-    docxml = searchForDocs(config, searchTerm, returnfields)
+def searchForDoc(config, searchTerm : str, returnfields : str, show_doc_history : str = "False") -> Element | None:
+    docxml = searchForDocs(config, searchTerm, returnfields, show_doc_history)
     assert (len(docxml)<=1) #allow 0 or 1 results (sometimes there may be 0 if doc is no longer in use)
     if len(docxml) == 0:
         return None
@@ -64,12 +66,45 @@ def searchForDocs(config, searchTerm: str, returnfields: str, show_doc_history :
 
     return docxml
 
+def download_document(config, docid, folderpath, filename):
+    url = "{}//register/{}".format(config.projecturl(), docid)
+    headers = {'Authorization': config.bearer(),
+               'Accept-Encoding': "gzip, deflate, sdch"}
+
+    response = getAPIFile(url, headers, " downloading the document")
+    if response is None:
+        return
+
+    cd = response.headers.get("Content-Disposition")
+    match = re.search(r'filename="?([^"]+)"?', cd)
+    if match:
+        extracted_filename = match.group(1)
+    else:
+        raise AttributeError("Can't find filename in content disposition of downloaded file")
+
+    file_ext = extracted_filename.rsplit(".", 1)[-1].lower()
+
+    if not os.path.exists(folderpath):
+        os.makedirs(folderpath)
+
+    folderpath = "{}\\{}.{}".format(folderpath, filename, file_ext)
+    print(folderpath)
+    with open(folderpath, mode="wb") as file:
+        file.write(response.content)
+
 
 def getDocumentLink(config, trackingid):
     #docsearchlink = "{env}/hub/i.html?mainTarget=%2FSearchControlledDoc%3FSEARCH_ACTION%3D15%26tab%3D1%26searchMode%3D1%26searchQuery%3Did%3A{docid}".format(env=env, docid=docid)
     docsearchlink = "{env}/ViewDoc?trackingid={tid}&projectid={pid}&cversion=1&tab=0".format(env=config.env(), tid=trackingid, pid=config.project().projectID())
     webbrowser.open(docsearchlink)
 
+#get metadata for one document
+def view_doc_metadata(config, docid):
+    url = "{}/register/{}/metadata".format(config.projecturl(), docid)
+    headers = {'Authorization': config.bearer()}
+    response = getAPIResponse(url, headers, "viewing document metadata")
+    root = ET.fromstring(response)
+    return root
 
 def search_for_tracker(config, filepath : str, docnumber: str, dategen: str, silent : bool = True) -> bool:
     # check if tracker exists already
