@@ -275,11 +275,11 @@ class AconexMail():
 
 
     def getHyperlink(self) -> str:
-        return (self.config.env() + "/hub/i.html?mainTarget=%2FViewCorrespondence%3FPROJECT_ID%3D" + self.config.project().projectID() +
+        return (self.config.env() + "/hub/index.html?mainTarget=%2FViewCorrespondence%3FPROJECT_ID%3D" + self.config.project().projectID() +
                 "%26CORRESPONDENCE_MAILBOX%3D0%26Correspondence_ID%3D" + self.mailid)
 
     def getSearchHyperlink(self) -> str:
-        return ("{env}}/hub/i.html?mainTarget=%2Frsrc%2F20260210.0601%2Fen_AU_DOC%2FmailSearch%2FCorrespondenceSearch.html%3Fmailbox%3DALLBOX%26moduleKey%3DCORRESPONDENCE%26projectId%3D{pid}}rawQueryText%3D{ref}".format(
+        return ("{env}}/hub/index.html?mainTarget=%2Frsrc%2F20260210.0601%2Fen_AU_DOC%2FmailSearch%2FCorrespondenceSearch.html%3Fmailbox%3DALLBOX%26moduleKey%3DCORRESPONDENCE%26projectId%3D{pid}}rawQueryText%3D{ref}".format(
             env=self.config.env(), pid=self.config.project().projectID(), ref=self.refno
         ))
 
@@ -634,7 +634,7 @@ def valQuery(config, mailno: str) -> str:
 def openDraftLink(config, returnedXml):
     draftedMailId = ET.fromstring(returnedXml.strip()).find('NewMailId').text
 
-    draftMailURL = config.env() + "/rsrc/20250422.1347/en_AU_DOC/mail/view/i.html#/" + config.project().projectID() + "/" + draftedMailId
+    draftMailURL = config.env() + "/rsrc/20250422.1347/en_AU_DOC/mail/view/index.html#/" + config.project().projectID() + "/" + draftedMailId
     config.info("Opening link...")
     webbrowser.open(draftMailURL)
 

@@ -5,7 +5,7 @@ import pytest
 from Setup.config import config
 from a_Directory import Directory
 from a_Directory.Directory import cleanmobile, createProjectDirectory
-from z_testing.test_config import TestConfig
+from .test_config import TestConfig
 
 
 class TestNewUser(TestCase):
@@ -23,7 +23,6 @@ class TestNewUser(TestCase):
         tconfig.init_UTC()
 
         Directory.main()
-
 
 class TestProjectDirectory(TestCase):
     @pytest.mark.integration

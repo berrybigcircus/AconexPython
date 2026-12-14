@@ -124,7 +124,7 @@ def globalDirectorySearch(parameters: dict, csvOrgAdminList) -> (str, OutlookMai
             helperparams = {"PROJECT_ID": config.project().projectID(),
                             "ORG_NAME": companyname,
                             "LAST_NAME": username.split(' ')[-1]}
-            urlhelper = config.env() + "/hub/i.html?mainTarget=" + quote_plus("/SearchDirectory?DIRECTORY=ACONEX&") + quote_plus(urlencode(helperparams))
+            urlhelper = config.env() + "/hub/index.html?mainTarget=" + quote_plus("/SearchDirectory?DIRECTORY=ACONEX&") + quote_plus(urlencode(helperparams))
             webbrowser.open(urlhelper)
             input("Opening link, please add them to the required project...")
             return "rerun", None

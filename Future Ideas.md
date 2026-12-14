@@ -60,9 +60,10 @@
 - [ ] 🔵 General better tagging, create set of keywords for drawings? Classifier / bag of words?  AI connection to help find files on Aconex?
 
 # [f_AutoMail/EW](https://github.com/spiritedgravity/AconexPython/tree/master/f_AutoMail/EW "This path skips through empty directories")
-- [ ] 🔵🔴 Bulk register mail from excel template
+- [ ] 🔵 Bulk register mail from excel template
+
+# [g_Packages]()
 
 # MISC.
 - [ ] 🔴 Pull average audit score
-- [ ] 🔵 Auto create O&M template for subcontractor - populate word form with project directory info. use previous projects to predict info required? 
-- [ ] Keep tidying
+- [ ] 🔵 Auto create O&M template for subcontractor - populate word form with project directory info. use previous projects to predict info required?
