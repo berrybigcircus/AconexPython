@@ -1,5 +1,7 @@
 import datetime
 import os
+import time
+from collections import Counter
 from unittest import TestCase
 
 import pytest
@@ -8,7 +10,7 @@ from Setup.Doc import search_for_tracker
 from Setup.Outlook import initProject, autorunWFComments
 from Setup.config import config, refreshTracker
 from b_Workflow.WorkflowComments import uploadWFTracker, main, addWorkflowData, \
-    DEFAULT_WORKFLOW_COLUMNS, getAllWorkflows, getWorkflows
+    DEFAULT_WORKFLOW_COLUMNS, getAllWorkflows, getWorkflows, new_addWorkflowData
 from z_testing.test_config import TestConfig
 from z_testing.test_Doc import TestDoc
 
@@ -16,31 +18,43 @@ from z_testing.test_Doc import TestDoc
 class TestWF:
     def test_addworkflowdatacustom(self):
         tconfig = TestConfig()
-        tconfig.init_CDC()
-        params = "&updated_after=2026-11-01"
+        tconfig.init_ea()
+        params = ""
         wfNewXML = getWorkflows(params)
         custom_columns: dict = {
             "Tracking ID": [],
-            "To be revised?": [],
+            "Category": [],
             "Assigned to Name": [],
             "File type": [],
             "Document Status": [],
             "Document Type": []
         }
-        addWorkflowData(wfNewXML, custom_columns)
+        new_addWorkflowData(wfNewXML, custom_columns)
 
     def test_addworkflowdata(self):
         tconfig = TestConfig()
-        tconfig.init_JFW()
-        params = "&updated_after=2026-11-01"
+        tconfig.init_CDC()
+        params = ""
         wfNewXML = getWorkflows(params)
-        addWorkflowData(wfNewXML)
+        old_start = time.perf_counter()
+        old_data = addWorkflowData(wfNewXML)
+        print("Old ran in %.2f seconds" % (time.perf_counter() - old_start))
+
+        new_start_time = time.perf_counter()
+        new_data = new_addWorkflowData(wfNewXML)
+        print("New ran in %.2f seconds" % (time.perf_counter() - new_start_time))
+
+
+        assert old_data.keys() == new_data.keys()
+        old_rows = Counter(zip(*(old_data[k] for k in old_data)))
+        new_rows = Counter(zip(*(new_data[k] for k in old_data)))
+
+        assert old_rows == new_rows
 
     def test_trackingids(self):
         trackingids = ["123", "456", "789", "111", "222", "333", "444", "567"]
         search_query = "trackingid:{}".format(" OR trackingid:".join(trackingids))
         print(search_query)
-
 
     @pytest.mark.integration
     def wftrackerpath(self):
@@ -96,6 +110,14 @@ class TestWF:
         tconfig.init_CDC()
 
         assert main(inputUseTextFile="n", forceAll=True) == True
+
+    @pytest.mark.integration
+    #forceAll = False
+    def test_run_WFTracker_NewData(self):
+        tconfig = TestConfig()
+
+        tconfig.init_ea()
+        main(inputUseTextFile="n", forceAll=False)
 
     @pytest.mark.integration
     def test_autorun(self):

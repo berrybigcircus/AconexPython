@@ -7,7 +7,7 @@ import markdownify
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.wait import WebDriverWait
 
-from Setup.APIcommon import getAPIResponse, convertToDateTime, SelLogIn, loadCookies, session, getPages
+from Setup.APIcommon import getAPIResponse, convert_str_to_DateTime, SelLogIn, loadCookies, session, getPages
 from Setup.Directory import AconexUser
 from Setup.FormField import AconexFormField
 from Setup.Project import Project
@@ -532,7 +532,7 @@ def searchMail(config, luceneQuery: str, mailTypes: list[AconexMailType]) -> lis
     # this would break if a rfi was forwarded twice from one non-rfi parent - like from a transmittal, two rfis were forwarded off it. i am hoping this doesn't happen so it's okay
     # * -1 = sort descending
     mailsReturnedXML = sorted(mailsReturnedXML, key=lambda mail: (mail.find("ReferenceNumber").text,
-                                                                  convertToDateTime(mail.find("SentDate").text)))
+                                                                  convert_str_to_DateTime(mail.find("SentDate").text)))
     mtDict = convertMailTypesToDict(mailTypes)
 
     filterMails = createAMails(config, mailsReturnedXML, mtDict)

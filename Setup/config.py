@@ -265,6 +265,7 @@ class Config:
                 if schemavals:
                     docfield.setSelectionList(schemavals)
 
+                docfield.creation_field = True
                 self.DOCFIELDS.append(docfield)
 
             #store the list of searchable fields that you dont use when creating a document, e.g. tracking id
@@ -283,6 +284,7 @@ class Config:
                 if schemavals:
                     docfield.setSelectionList(schemavals)
 
+                docfield.creation_field = False
                 self.DOCFIELDS.append(docfield)
 
 
@@ -298,8 +300,45 @@ class Config:
             config.logger.warning("No form field found called %s" % fieldname)
             return None
 
+    #TODO make it so it doesnt call this every time
+    def get_doctype_project_fields(self, doctypename: str) -> list[FormField]:
+        doctypeid = self.docTypes().get(doctypename)
+        assert doctypeid, "No document type found for %s" % doctypename
+        #View Document Type Schema
+        url = "{}/projectfields/documenttype/{}".format(config.projecturl(), doctypeid)
+        headers = {'Authorization': self.bearer(),
+                   'Accept': 'application/vnd.aconex.document.v2+xml'}
+        xml = getAPIResponse(url=url, headers=headers,
+                                   explanation="getting the document type schema for %s." % doctypename)
+
+        projectfieldsxml = ET.fromstring(xml.strip()).findall("ProjectField")
+        projectfields = []
+        for projectfieldxml in projectfieldsxml:
+            label = et_findtagtext(projectfieldxml, "Label")
+            fid = projectfieldxml.attrib["identifier"]
+            dt = projectfieldxml.attrib["type"]
+            mandatory = projectfieldxml.attrib["mandatory"]
+            docfield = DocFormField(label, fid, dt, mandatory)
+            docfield.creation_field = True
+            projectfields.append(docfield)
+
+        return projectfields
+
+
     def mandatory_doc_fields(self) -> list[DocFormField]:
         return list(filter(lambda df: df.isMandatory(), self.docfields()))
+
+    def get_mandatory_doc_fields_for_type(self, doctypename : str) -> list[DocFormField]:
+        mdocfields = self.mandatory_doc_fields()
+        # there may be mandatory project fields for this doc type
+        mprojectfields = list(filter(lambda df: df.isMandatory(), self.get_doctype_project_fields(doctypename)))
+        return mdocfields + mprojectfields
+
+    #these are ones you can use in RegisterDocument or SupersedeDocument
+    def get_creatable_doc_fields_for_type(self, doctypename : str) -> list[DocFormField]:
+        docfields = list(filter(lambda df: df.creation_field, self.docfields()))
+        projectfields = list(filter(lambda df: df.creation_field, self.get_doctype_project_fields(doctypename)))
+        return docfields + projectfields
 
     #these are only the ones that can be returned by list documents
     def return_doc_fields(self) -> list[DocFormField]:
@@ -317,7 +356,7 @@ class Config:
 
         if not formfield: raise ValueError("No form field found called %s" % fieldname)
         if not formfield.selectionList: raise ValueError("Form field %s does not have a list of values" % fieldname)
-        tempdict = formfield.selectionList.dict_form()
+        tempdict = formfield.selectionList.dict_val_to_id()
         return tempdict
 
     def docStatuses(self) -> dict:
@@ -331,6 +370,14 @@ class Config:
             self.DOCTYPES = self.formfieldidsandvals(fieldname = 'Type')
 
         return self.DOCTYPES
+
+    def get_slID_name(self, fieldname, fid):
+        formfield = self.searchForFormField(fieldname)
+        docfield_dict = formfield.selectionList.dict_id_to_val()
+
+        return docfield_dict.get(fid)
+
+
 
 config : Config = Config()
 

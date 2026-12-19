@@ -1,4 +1,4 @@
-from Setup.APIcommon import convertDateTimeStr, et_findtagtext
+from Setup.APIcommon import convert_dtstr_to_str, et_findtagtext
 import xml.etree.ElementTree as ET  # for parsing xml
 
 #Abstract
@@ -13,6 +13,7 @@ class AconexFormField:
         self.searchfield : str = None
         self._isSearchable : bool = False
         self.selectionList : AconexSchemaValues = None
+        self.creation_field : bool = True #if this form field can be passed into SupersedeDocument or RegisterDocument
 
     def label(self) -> str:
         return self._label
@@ -50,7 +51,7 @@ class AconexFormField:
             return "Yes" if self._value == "true" else "No"
 
         elif self._datatype == "DATE":
-            return convertDateTimeStr(self._value, "%d/%m/%Y %H:%M:%S")
+            return convert_dtstr_to_str(self._value, "%d/%m/%Y %H:%M:%S")
 
         else:
             return self._value
@@ -59,7 +60,7 @@ class AconexFormField:
         self._value = val
 
     def debug(self):
-        print("%s %s %s Mandatory=%s Searchable=%s" % (self.label(), self.identifier(), self.datatype(), self.isMandatory(), self.isSearchable()))
+        print("%s %s %s Mandatory=%s Searchable=%s Value=%s" % (self.label(), self.identifier(), self.datatype(), self.isMandatory(), self.isSearchable(), self.value()))
 
 class AconexSchemaValues():
     def __init__(self, schemavals ):
@@ -73,10 +74,18 @@ class AconexSchemaValues():
     def hasIDs(self):
         return all(schemaval.schemaid for schemaval in self.SchemaVals)
 
-    def dict_form(self) -> dict:
+    def dict_val_to_id(self) -> dict:
         if self.hasIDs():
             return {
                 sv.value : sv.schemaid for sv in self.SchemaVals
+            }
+        else:
+            return {}
+
+    def dict_id_to_val(self) -> dict:
+        if self.hasIDs():
+            return {
+                sv.schemaid : sv.value for sv in self.SchemaVals
             }
         else:
             return {}

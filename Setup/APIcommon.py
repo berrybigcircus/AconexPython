@@ -1,5 +1,5 @@
 import json
-import datetime
+from datetime import datetime
 import pathlib
 import pickle
 import time
@@ -11,6 +11,7 @@ from xml.etree.ElementTree import Element
 
 import pandas
 import requests_cache
+from DateTime import DateTime
 from selenium.common import TimeoutException
 
 from selenium import webdriver
@@ -32,7 +33,10 @@ def jprint(obj):
     print(text)
 
 #API Requests
-def getAPIResponse(url, headers, explanation) -> str:
+def getAPIResponse(url, headers, explanation, clear_cache : bool = False) -> str:
+    if clear_cache:
+        session.cache.clear()
+
     response = session.get(url, headers=headers)
 
     #validate get request
@@ -49,8 +53,13 @@ def getAPIResponse(url, headers, explanation) -> str:
         return None
     return response.text
 
-def getAPIFile(url, headers, explanation):
-    response = session.get(url, headers=headers)
+def getAPIFile(url, headers, explanation, cache=True):
+    if cache:
+        response = session.get(url, headers=headers)
+    else:
+        with session.cache_disabled():
+            response = session.get(url, headers=headers)
+
     # validate get request
     if response.status_code != 200:
         if response.text:
@@ -99,18 +108,24 @@ def postAPIFile(url, headers, files, explanation) -> str:
     return response.text
 
 #Specific functions
-def convertDateTimeStr(dateResponseRaw : str, format : str) -> str:
+def convert_dtstr_to_str(dateResponseRaw : str, str_format : str) -> str:
     if dateResponseRaw:
-        date = datetime.datetime.strptime(dateResponseRaw, "%Y-%m-%dT%H:%M:%S.%fZ")
-        return datetime.datetime.strftime(date, format)
+        date = datetime.strptime(dateResponseRaw, "%Y-%m-%dT%H:%M:%S.%fZ")
+        return datetime.strftime(date, str_format)
 
     else:
         return ""
 
+def convert_datetime_to_str(date : datetime, str_format : str) -> str:
+    if date:
+        return datetime.strftime(date, str_format)
+    else:
+        return ""
+
 #convert to standard  RFC3339 format
-def convertToDateTime(dateResponseRaw : str) -> datetime.datetime:
+def convert_str_to_DateTime(dateResponseRaw : str) -> datetime:
     if dateResponseRaw:
-        return datetime.datetime.strptime(dateResponseRaw, "%Y-%m-%dT%H:%M:%S.%fZ")
+        return datetime.strptime(dateResponseRaw, "%Y-%m-%dT%H:%M:%S.%fZ")
     else:
         return None
 
@@ -341,3 +356,13 @@ def getPages(headers: dict[str, str], parameters: dict[str, str], baseurl: str, 
         searchXml.extend(ET.fromstring(xml.strip()).findall('SearchResults/'))
 
     return searchXml
+
+
+def datetime_input() -> DateTime:
+    while True:
+        user_input = input("Enter rollback date and time (DD/MM/YYYY HH:MM): ")
+
+        try:
+            return DateTime.strptime(user_input, "%d/%m/%Y %H:%M")
+        except ValueError:
+            print("Invalid date/time. Please use DD/MM/YYYY HH:MM.")

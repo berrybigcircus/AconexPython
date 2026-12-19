@@ -610,7 +610,7 @@ def addToGroup(userData):
             config.info("User %s is already in the mailing group." % userName)
 
 def draftTransmittal(userData):
-    #get HBDC All z_Docs
+    #get HBDC All z_APIDocs
     HBDCALLDOCS = "matchAll:1 confidential:0 AND NOT (SharedWith_singleSelect:Internal* OR SharedWith_singleSelect:Shared*)" #manual recreation of this search
     parameters = {"search_type": "PAGED", #PAGED, meaning return results by "pages" of variable size.
                   "return_fields": "docno,title,doctype,confidential,SharedWith_singleSelect",

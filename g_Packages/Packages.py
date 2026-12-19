@@ -183,6 +183,7 @@ def update_package_documents(config, package: AconexPackage, include_children : 
             docid = document["documentId"]
             if status == "No Longer In Use":
                 #remove document from package by not adding to documents list
+                original_len -= 1
                 continue
 
             if status == "Outdated":

@@ -7,12 +7,68 @@ from base64 import b64encode
 from xml.etree import ElementTree as ET
 from xml.etree.ElementTree import Element
 
+import pandas as pd
 import requests
+from DateTime import DateTime
+from openpyxl.styles import Alignment
+from openpyxl.utils import get_column_letter
+from requests_toolbelt import MultipartEncoder
 
-from Setup.APIcommon import getPages, postAPIFile, et_findtagtext, session, getAPIResponse, getAPIFile
+from Setup.APIcommon import getPages, postAPIFile, et_findtagtext, session, getAPIResponse, getAPIFile, cleanOrgName
 from Setup.Directory import findMailingGroups, addUserIds
 from Setup.FormField import AconexFormField, createxmltemplate
 from Setup.Mail import openDraftLink
+from Setup.config import config
+
+
+class Document:
+    def __init__(self, trackingid):
+        self.trackingid : str = trackingid
+        self.number : str
+        self.title : str
+        self.revision : str
+        self.status : str
+        self.createdby : str
+        self.reviewstatus : str
+        self.doctype : str
+        self.custom_form_fields : list[DocFormField]
+        self.filetype : str
+        self.filename : str
+        self.filesize : str
+
+    @classmethod
+    def from_workflow(cls, docxml, trackingid, custom_formfields):
+        obj = cls(trackingid)
+        if docxml is not None: #docxml could be None if the workflow document is no longer in use
+            obj.populate_from_workflow(docxml, custom_formfields)
+
+        else:
+            obj.status = "No Longer In Use"
+
+        return obj
+
+    def populate_from_workflow(self, docxml, custom_formfields):
+        self.status = et_findtagtext(docxml, "DocumentStatus", is_optional=False)
+        self.number = et_findtagtext(docxml, "DocumentNumber", is_optional=False)
+        self.title = et_findtagtext(docxml, "Title", is_optional=False)
+        self.createdby = cleanOrgName(et_findtagtext(docxml, "Author", is_optional=False))
+        self.reviewstatus = et_findtagtext(docxml, "ReviewStatus", is_optional=False)
+        self.doctype = et_findtagtext(docxml, "DocumentType", is_optional=False)
+        self.filetype = et_findtagtext(docxml, "FileType", is_optional=False)
+        self.revision = et_findtagtext(docxml, 'Revision', is_optional=False) #CURRENT doc revision
+        self.filename = et_findtagtext(docxml, "Filename", is_optional=True) #current filename
+        self.filesize = et_findtagtext(docxml, "FileSize", is_optional=True) #current filesize
+
+        self.custom_form_fields = [ff for ff in custom_formfields if ff.identifier != "trackingid"]
+        self.populate_form_fields(docxml)
+
+    def populate_form_fields(self, docxml):
+        for ff in self.custom_form_fields:
+            ff.setValue(et_findtagtext(docxml, ff.identifier(), is_optional=True))
+
+    def print_details(self):
+        print("{} {} {} {}".format(self.number, self.title, self.revision, self.createdby))
+        [ff.debug() for ff in self.custom_form_fields]
 
 
 class DocFormField(AconexFormField):
@@ -71,7 +127,7 @@ def download_document(config, docid, folderpath, filename):
     headers = {'Authorization': config.bearer(),
                'Accept-Encoding': "gzip, deflate, sdch"}
 
-    response = getAPIFile(url, headers, " downloading the document")
+    response = getAPIFile(url, headers, " downloading the document", cache=False)
     if response is None:
         return
 
@@ -88,7 +144,11 @@ def download_document(config, docid, folderpath, filename):
         os.makedirs(folderpath)
 
     folderpath = "{}\\{}.{}".format(folderpath, filename, file_ext)
-    print(folderpath)
+    if os.path.exists(folderpath): #if filename already exists
+        if os.path.getsize(folderpath) == len(response.content):
+            config.logger.info("File %s already downloaded" % filename)
+            return
+
     with open(folderpath, mode="wb") as file:
         file.write(response.content)
 
@@ -282,3 +342,170 @@ def registerTransmittal(config, docid: str):
 
     openDraftLink(config, response.text)
     #sendDraft(draftMailURL) TODO
+
+#Some field names are different between List Documents/Document Metadata and the Register/Supersede document xml
+DOC_REGXMLMAP = {
+    "AccessList" : "ConfidentialUserAccessList"
+}
+def map_regxml(list_doc_name : str) -> str:
+    if DOC_REGXMLMAP.get(list_doc_name) is None:
+        return list_doc_name
+    else:
+        return DOC_REGXMLMAP[list_doc_name]
+
+#Restore a list of documents modified on the inputted date/time to the previous version - restore all doc field values
+#This cannot edit the document number as the number cannot be passed as a field to supersede
+#This will create a new version number
+#TODO - add file reversions
+def revert_docs(date_of_modifications: DateTime):
+    searchterm = "registered:{}".format(date_of_modifications.strftime("%Y%m%d"))
+    formatted_time = date_of_modifications.strftime("%Y-%m-%dT%H:%M") #this is used to check the modifications match the exact time inputted
+
+    return_fields = "docno,title,doctype,trackingid,revision,registered,versionnumber"
+    docsxml = searchForDocs(config, searchterm, return_fields, show_doc_history="False")
+    rollback_export = []
+    proposed_rollback_xml : dict[str, ET.Element] = {}
+
+    for docxml in docsxml:
+        date_modified = et_findtagtext(docxml, "DateModified")
+        if formatted_time in date_modified:
+            docid = docxml.attrib["DocumentId"]
+            currentversionnum = int(et_findtagtext(docxml, "VersionNumber", False))
+            previousversion : int = currentversionnum - 1
+            trackingid = et_findtagtext(docxml, "TrackingId", False)
+
+            #get all versions of this document
+            searchterm = "trackingid:{}".format(trackingid)
+            docsxml = searchForDocs(config, searchterm, return_fields, show_doc_history="True")
+
+            lastversionsxml = []
+            while len(lastversionsxml) == 0:
+                lastversionsxml = [docxml for docxml in docsxml if et_findtagtext(docxml, "VersionNumber", False) == str(previousversion)]
+                previousversion -= 1 #sometimes the previous version was from someone else, or confidential, so this will go back another version if the search finds nothing
+            assert len(lastversionsxml) == 1
+            previousversion += 1
+            previousversionxml = lastversionsxml[0]
+            previous_docid = previousversionxml.attrib["DocumentId"]
+            previousversionxml = view_doc_metadata(config, previous_docid) #get all the fields for this document so we can populate it
+
+            current_docnum = et_findtagtext(docxml, "DocumentNumber")
+            previous_docnum = et_findtagtext(previousversionxml, "DocumentNumber")
+            if current_docnum != previous_docnum:
+                config.logger.warning( "Cannot revert document number change from %s to %s" % (previous_docnum, current_docnum))
+
+
+            prev_doctype = et_findtagtext(previousversionxml, "DocumentType", True)
+            doctemplatexml = createxmltemplate("Document", config.get_creatable_doc_fields_for_type(prev_doctype))
+            root = doctemplatexml.getroot()
+            for elem in list(root):
+                existingval = et_findtagtext(previousversionxml, map_regxml(elem.tag), is_optional=True)
+                if existingval != "":
+                    elem.text = existingval
+
+                else:
+                    root.remove(elem)
+
+            dn = doctemplatexml.find('DocumentNumber')
+            root.remove(dn)  # document number not required in the request
+
+            docstatusid = config.docStatuses()[et_findtagtext(previousversionxml, "DocumentStatus")]
+            ET.SubElement(root, "DocumentStatusId").text = str(docstatusid)
+
+            has_file = root.find("HasFile")
+            if has_file is None:
+                has_file = ET.SubElement(root, "HasFile")
+            has_file.text = "false"
+
+            doctypeid = config.docTypes()[et_findtagtext(previousversionxml, 'DocumentType')]
+            ET.SubElement(root,'DocumentTypeId').text = doctypeid
+
+            xml_data = ET.tostring(root, encoding="utf-8")
+            proposed_rollback_xml[docid] = xml_data
+
+            rollback_export.append({
+                "Document Number": dn.text,
+                "Title": et_findtagtext(previousversionxml, "Title"),
+                "Document ID": docid,
+                "Tracking ID": trackingid,
+                "Date Modified": date_modified,
+                "Change": get_document_changes(config, view_doc_metadata(config, docid), xml_data)
+            })
+
+    df = pd.DataFrame(rollback_export)
+
+    writer = pd.ExcelWriter("Aconex_Status_Rollback_DryRun.xlsx", engine="openpyxl")
+    df.to_excel(writer,index=False,sheet_name="Rollback")
+    ws = writer.sheets["Rollback"]
+    widths = {
+        "Document Number": 40,
+        "Title": 50,
+        "Document ID": 25,
+        "Tracking ID": 25,
+        "Date Modified": 25,
+        "Change": 60
+    }
+    for col_idx, column_name in enumerate(df.columns, start=1):
+        letter = get_column_letter(col_idx)
+        ws.column_dimensions[letter].width = widths.get(column_name, 20)
+
+        # Wrap text in every cell
+        for row in ws.iter_rows(
+            min_col=col_idx,
+            max_col=col_idx,
+            min_row=2
+        ):
+            row[0].alignment = Alignment(
+                wrap_text=True,
+                vertical="top"
+            )
+
+    writer.close()
+    input_continue : str = input("Rollback export generated. Please check file and confirm reversions are correct. Continue? (Y/N):")
+
+    if input_continue.upper() == "Y":
+        for docid, xml_data in proposed_rollback_xml:
+            multipart = MultipartEncoder(
+                fields={
+                    "xml": (
+                        "document.xml",
+                        xml_data,
+                        "application/xml"
+                    )
+                }
+            )
+            url = "{}/register/{}/supersede".format(config.projecturl(), docid)
+            headers = {'Authorization': config.bearer(),
+                       'Content-Type': multipart.content_type}
+
+            response = requests.post(url, headers=headers, data=multipart) #update document
+            config.logger.debug("%s : %s" % (docid, response.status_code))
+
+        config.logger.info("Documents updated.")
+
+
+def get_document_changes(config, current_xml, new_xml) -> str:
+    root = ET.fromstring(new_xml)
+    changes = []
+    for elem in root:
+        field = elem.tag
+        if field == "HasFile":
+            continue
+        elif field == "DocumentStatusId":
+            old_value = et_findtagtext(current_xml, "DocumentStatus", True)
+            changed_value = config.get_slID_name("Status", elem.text)
+        elif field == "DocumentTypeId":
+            old_value = et_findtagtext(current_xml, "DocumentType", True)
+            changed_value = config.get_slID_name("Type", elem.text)
+        else:
+            changed_value = elem.text
+            old_value = et_findtagtext(current_xml,map_regxml(field),is_optional=True)
+
+        changed_value = '(Blank)' if changed_value == "" else changed_value
+        old_value = '(Blank)' if old_value == "" else old_value
+
+        if changed_value != old_value:
+            changes.append(
+                f"{field}: {old_value} reverted to {changed_value}"
+            )
+
+    return "\n".join(changes)

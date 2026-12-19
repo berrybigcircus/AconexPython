@@ -28,7 +28,7 @@ def directoryMain(createdirectory : bool = False):
 
 
 def WFCommsMain():
-    WorkflowComments.main(inputUseTextFile="n", forceAll=True)
+    WorkflowComments.main(inputUseTextFile="n", forceAll=False)
     #IRS.main()
     #WorkflowComments.main(inputUseTextFile=input("Generate from docsList.txt? (Y/N): ").lower())
 
@@ -68,8 +68,8 @@ def main():
     #init(UK1setup.bearer, UK1setup.env, debug=["Stechford Police","268456391", "SPR"]) #Stechford
     #init(UK1setup.bearer, UK1setup.env, debug=["NUHT Community Diagnostics Centre", "268456728", "CDC"]) #CDC
     #init(UK1setup.bearer, UK1setup.env, debug=["MTP", "268457782", "MTP"])
-    #init(UK1setup.bearer, UK1setup.env, debug=["TWZ", "268456598", "Twycross Zoo"])
-    init(UK1setup.bearer, UK1setup.env, debug=["MFS", "268457126", "RAF Marham"])
+    init(UK1setup.bearer, UK1setup.env, debug=["TWZ", "268456598", "Twycross Zoo"])
+    #init(UK1setup.bearer, UK1setup.env, debug=["MFS", "268457126", "RAF Marham"])
     #init(UK1setup.bearer, UK1setup.env, debug=[]) #Select project
 
     #RUN

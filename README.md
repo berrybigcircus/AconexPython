@@ -129,7 +129,7 @@ If email addresses are included, the code will parse the email and use it as the
 <br>
 The program performs a set of directory searches based on whether the user exists or not, detailed below. This mimics the manual process for adding users to projects.
 
-[!Flowchart of new_user.main](z_Docs/My_Docs/directory_flowchart.png)
+[!Flowchart of new_user.main](z_APIDocs/My_Docs/directory_flowchart.png)
 
 If the user is not found on the project, but found in the global directory, the program sends a web link to the global directory to show the found user, allowing you to add them quickly. <br>
 <br>
