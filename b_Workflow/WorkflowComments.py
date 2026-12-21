@@ -1,20 +1,18 @@
 import copy
 import datetime
 import os
-import xml.etree.ElementTree as ElTree  # for parsing xml
 from typing import Any
-from xml.etree.ElementTree import Element
 
 import pandas  # for exporting to excel
 
 from Setup.config import config, refreshTracker, get_modification_time
 from Setup.Doc import searchForDoc, search_for_tracker, DocFormField, Document
 
-from Setup.APIcommon import getAPIResponse, convert_dtstr_to_str, cleanOrgName, importLastRun, et_findtagtext
+from Setup.APIcommon import cleanOrgName, importLastRun, et_findtagtext
 
 import pickle
 
-from b_Workflow.Workflow import Workflow, Step
+from b_Workflow.Workflow import Workflow, Step, getAllWorkflows, getWorkflows
 
 DEFAULT_WORKFLOW_COLUMNS : dict[str, list[str | bool]] = {
     "Document Number": [],
@@ -131,137 +129,10 @@ def get_custom_formfields(fieldnames : list[str]) -> list[DocFormField]:
 
     return form_fields
 
-def addWorkflowData(wf_reviews_xml, custom_columns = None, workflow_filter=wf_filter) -> dict:
-    prevID = None
+def addWorkflowData(wf_reviews_xml, pickle_path : str, existing_workflows : dict[str, Workflow] = None, custom_columns = None, workflow_filter=wf_filter_new) -> dict:
+    workflows = create_workflows(custom_columns, wf_reviews_xml, existing_workflows)
+    save_workflows(pickle_path, workflows)
     skipcount = 0
-    returnfields = "trackingid,docno,title,revision,author,reviewstatus,reviewSource,statusid,filename,fileSize,fileType,doctype"
-    metadata_call = False
-
-    custom_formfields = []
-    if custom_columns:
-        custom_formfields = [ff for fieldname in list(custom_columns.keys()) if (ff := config.searchForFormField(COLUMN_MAP[fieldname]))]
-        search_names = [ff.search_field() for ff in custom_formfields if ff.search_field()]
-        metadata_call = any(not ff.search_field() for ff in custom_formfields)
-        if search_names:
-            returnfields += ",{}".format(",".join(search_names))
-
-
-    docxml : Element | None = None
-    doc_context : dict = {}
-
-    workflow_data = copy.deepcopy(DEFAULT_WORKFLOW_COLUMNS) #get a copy of the default dict but dont overwrite
-    if custom_columns:
-        workflow_data.update(copy.deepcopy(custom_columns))
-
-    assert len(workflow_data["Document Number"]) == 0
-
-    for reviewxml in wf_reviews_xml:  # in case it's been in multiple reviews
-        docTrackingID = et_findtagtext(reviewxml, 'DocumentTrackingId')
-        wf_rev = et_findtagtext(reviewxml, "DocumentRevision", is_optional=False)
-
-        # we need to run this every time because we need to know the doc's current doc number, not what it was in the WF - this is in case the number changes
-        if prevID is None or docTrackingID != prevID:
-            docxml = searchForDoc(config, "trackingid:" + docTrackingID, returnfields)
-            if docxml is not None:
-                doc_context = {
-                    "Status": et_findtagtext(docxml, "DocumentStatus", is_optional=False),
-                    "docnum": wf_get_doc_num(docxml, reviewxml),
-                    "createdby": cleanOrgName(et_findtagtext(docxml, "Author", is_optional=False)),
-                    "reviewstatus": et_findtagtext(docxml, "ReviewStatus", is_optional=False),
-                    "Type": et_findtagtext(docxml, "DocumentType", is_optional=False),
-                    "FileType": et_findtagtext(docxml, "FileType", is_optional=False)
-                }
-                if custom_formfields:
-                    if metadata_call:
-                        #make get doc metadata call for other field values
-                        pass
-
-                    for ff in custom_formfields:
-                        if ff.identifier == "trackingid":
-                            continue
-                        doc_context[ff.identifier()] = et_findtagtext(docxml, ff.identifier(), is_optional=True)
-
-            else:
-                doc_context = {
-                    "Status" : "No Longer In Use"
-                }
-
-        stepstatus = et_findtagtext(reviewxml, "StepStatus", is_optional=False)
-        wfstatus = et_findtagtext(reviewxml, "WorkflowStatus", is_optional=False)
-
-        context = {
-            **doc_context,
-            #reviewxml data
-            "title": et_findtagtext(reviewxml, "DocumentTitle", is_optional=False),
-            "revision": wf_rev,
-            "trackingid": docTrackingID,
-            "wfnumber": et_findtagtext(reviewxml, "WorkflowNumber", is_optional=False),
-            "wfstatus": wfstatus,
-            "datein": convert_dtstr_to_str(et_findtagtext(reviewxml, "DateIn", is_optional=False), "%d/%m/%Y %H:%M:%S"),
-            "stepname": et_findtagtext(reviewxml, "StepName", is_optional=False),
-            "assignedtoorg": wf_get_assigned_orgs(reviewxml),
-            "stepstatus": stepstatus,
-            "stepoutcome": wf_get_step_outcome(reviewxml, stepstatus),
-            "datecompleted": convert_dtstr_to_str(et_findtagtext(reviewxml, "DateCompleted", is_optional=False), "%d/%m/%Y %H:%M:%S"),
-            "comments": et_findtagtext(reviewxml, "Comments", is_optional=True),
-            "latestrev": wf_get_if_latest_rev(docxml, wf_rev),
-            "markedup": wf_get_if_markedup_file(docxml, reviewxml),
-            "assignedtoname": wf_get_assigned_names(reviewxml)
-        }
-
-        if workflow_filter(context):
-            prevID = docTrackingID
-            skipcount +=1
-            continue
-
-        for export_name in workflow_data:
-            workflow_data[export_name].append(
-                context[COLUMN_MAP[export_name]]
-            )
-
-        prevID = docTrackingID
-
-    config.info("Skipped %d" % skipcount)
-    config.debug(str(len(workflow_data["Document Number"])))
-    return workflow_data
-
-def new_addWorkflowData(wf_reviews_xml, custom_columns = None, workflow_filter=wf_filter_new) -> dict:
-    skipcount = 0
-    returnfields = "trackingid,docno,title,revision,author,reviewstatus,reviewSource,statusid,filename,fileSize,fileType,doctype"
-    metadata_call = False
-
-    custom_formfields = []
-    if custom_columns:
-        custom_formfields = [ff for fieldname in list(custom_columns.keys()) if (ff := config.searchForFormField(COLUMN_MAP[fieldname]))]
-        search_names = [ff.search_field() for ff in custom_formfields if ff.search_field()]
-        metadata_call = any(not ff.search_field() for ff in custom_formfields)
-        if search_names:
-            returnfields += ",{}".format(",".join(search_names))
-
-    workflow_data = copy.deepcopy(DEFAULT_WORKFLOW_COLUMNS) #get a copy of the default dict but dont overwrite
-    if custom_columns:
-        workflow_data.update(copy.deepcopy(custom_columns))
-
-    assert len(workflow_data["Document Number"]) == 0
-
-    workflows : dict[str, Workflow] = {}
-    docs : dict[str, Element[str] | None] = {}
-
-    for reviewxml in wf_reviews_xml:
-        wf_number = et_findtagtext(reviewxml, "WorkflowNumber", is_optional=False)
-        review_id = reviewxml.get("WorkflowId") #this is the unique ID for each doc step in the
-        docTrackingID = et_findtagtext(reviewxml, 'DocumentTrackingId')
-        if docTrackingID not in docs:
-            docxml = searchForDoc(config, "trackingid:" + docTrackingID, returnfields)
-            docs[docTrackingID] = docxml
-        else:
-            docxml = docs[docTrackingID]
-
-        if workflows.get(wf_number) is None:
-            workflows[wf_number] = Workflow(reviewxml, wf_number, review_id, docTrackingID, docxml, custom_formfields)
-
-        else:
-            workflows[wf_number].add_doc_step(review_id, reviewxml, docTrackingID, docxml, custom_formfields)
 
     workflow_data = copy.deepcopy(DEFAULT_WORKFLOW_COLUMNS)  # get a copy of the default dict but dont overwrite
     if custom_columns:
@@ -275,6 +146,14 @@ def new_addWorkflowData(wf_reviews_xml, custom_columns = None, workflow_filter=w
             if workflow_filter(workflow, step, doc): #skip these
                 skipcount += 1
                 continue
+
+            if step.doc.number == "DRW-000006":
+                print(
+                    step.name,
+                    step.workflowstatus,
+                    step.doc.reviewstatus,
+                    step.is_markedupfile()
+                )
 
             context = {
                 "Status": doc.status,
@@ -310,6 +189,91 @@ def new_addWorkflowData(wf_reviews_xml, custom_columns = None, workflow_filter=w
     config.debug(str(len(workflow_data["Document Number"])))
     return workflow_data
 
+
+def create_workflows(custom_columns, wf_reviews_xml, existing_workflows : dict[str, Workflow] = None) -> dict[str, Workflow]:
+    returnfields = "trackingid,docno,title,revision,author,reviewstatus,reviewSource,statusid,filename,fileSize,fileType,doctype"
+    metadata_call = False
+
+    custom_formfields = []
+    if custom_columns:
+        custom_formfields = [ff for fieldname in list(custom_columns.keys()) if
+                             (ff := config.searchForFormField(COLUMN_MAP[fieldname]))]
+        search_names = [ff.search_field() for ff in custom_formfields if ff.search_field()]
+        metadata_call = any(not ff.search_field() for ff in custom_formfields)
+        if search_names:
+            returnfields += ",{}".format(",".join(search_names))
+
+    workflow_data = copy.deepcopy(DEFAULT_WORKFLOW_COLUMNS)  # get a copy of the default dict but dont overwrite
+    if custom_columns:
+        workflow_data.update(copy.deepcopy(custom_columns))
+
+    assert len(workflow_data["Document Number"]) == 0
+
+    workflows: dict[str, Workflow] = existing_workflows if existing_workflows is not None else {}
+    docs: dict[str, Document] = {}
+
+    for workflow in workflows.values():
+        for step in workflow.steps.values():
+            tracking_id = step.doc.trackingid
+
+            if tracking_id not in docs:
+                docs[tracking_id] = step.doc
+            else:
+                step.doc = docs[tracking_id]
+
+    refreshed_docs = set()
+    changed_workflows = set()
+
+    for reviewxml in wf_reviews_xml:
+        wf_number = et_findtagtext(reviewxml, "WorkflowNumber", is_optional=False)
+        review_id = reviewxml.get("WorkflowId")  # this is the unique ID for each doc step in the
+        wf_status = et_findtagtext(reviewxml, "WorkflowStatus")
+        docTrackingID = et_findtagtext(reviewxml, 'DocumentTrackingId')
+
+        if docTrackingID not in refreshed_docs:
+            docxml = searchForDoc(config, "trackingid:" + docTrackingID, returnfields)
+
+            if docTrackingID in docs:
+                docs[docTrackingID].populate_from_workflow(docxml,custom_formfields)
+            else:
+                docs[docTrackingID] = Document.from_workflow(docxml,docTrackingID,custom_formfields)
+            refreshed_docs.add(docTrackingID)
+
+        doc = docs[docTrackingID]
+
+        #no workflow
+        if workflows.get(wf_number) is None:
+            workflows[wf_number] = Workflow(reviewxml, wf_number, review_id, doc)
+        else:
+            #existing wf, this step doesnt exist already
+            if review_id not in workflows[wf_number].steps:
+                workflows[wf_number].add_doc_step(review_id, reviewxml, doc)
+            #existing workflow, existing step (from existing_workflows dictionary)
+            else:
+                workflows[wf_number].update_doc_step(review_id, reviewxml, doc)
+
+        changed_workflows.add(wf_number)
+
+    for wf_number in changed_workflows:
+        workflows[wf_number].refresh_workflow_statuses()
+
+    return workflows
+
+#save to pickle
+def save_workflows(pickle_path : str, workflows : dict[str, Workflow]):
+    with open(pickle_path, "wb") as f:
+        pickle.dump(workflows, f)
+        config.logger.info("Workflow objects dumped to pickle file")
+    f.close()
+
+def load_workflows(pickle_path : str) -> dict[str, Workflow]:
+    with open(pickle_path, "rb") as f:
+        workflows = pickle.load(f)
+    f.close()
+    config.logger.info("Loaded workflow objects pickle")
+    return workflows
+
+
 def exportToExcel(fname: str, workflow_data : dict):
     #create sheet to write the project information
     projectinfo = {
@@ -340,121 +304,45 @@ def exportToExcel(fname: str, workflow_data : dict):
     writer.close()
     config.info("     Workflow data added to ExportedData.xlsx")
 
-def main(inputUseTextFile : str, forceAll : bool = True):
+def main(forceAll : bool = True):
     FILEPATH : str = config.project().getWFExportDataLocation()
 
     workflow_data : dict = {}
+    existing_workflows : dict[str, Workflow] = None
 
-    if inputUseTextFile == "y":
-        genTrackerTextFile()
+    #Import the date the tracker was last ran
+    lastrun : datetime.datetime = importLastRun(FILEPATH)
+    pickle_path = config.project().getWFPickleLocation()
+    if lastrun and forceAll == False:
+        lastrun -= datetime.timedelta(hours=0, minutes=15) #go a few minutes earlier to ensure nothing's missed
+
+        try:
+            config.info("Getting workflow data between now (%s) and %s" % (datetime.datetime.today().strftime('%d/%m/%Y %H:%M'), datetime.datetime.strftime(lastrun, '%d/%m/%Y %H:%M')))
+            params = "&updated_after=" + datetime.datetime.strftime(lastrun, "%Y-%m-%dT%H:%M:%S.%fZ")
+            wfNewXML = getWorkflows(config, params)
+            existing_workflows = load_workflows(pickle_path)
+
+        except:
+            forceAll = True
+
+    if forceAll or not lastrun: #if could not import, run for all
+        config.info("Generating a tracker for all documents in " + config.project().projectName())
+        # Generate a tracker for ALL documents
+        wfNewXML = getAllWorkflows(config)
+
+    if len(wfNewXML) == 0:
+        config.warning("No new data found when searching for workflows.")
+        return
+
     else:
-        #Import the date the tracker was last ran
-        lastrun : datetime.datetime = importLastRun(FILEPATH)
-        pickle_path = config.project().getWFPickleLocation()
-        if lastrun and forceAll == False:
-            lastrun -= datetime.timedelta(hours=0, minutes=15) #go a few minutes earlier to ensure nothing's missed
+        workflow_data = addWorkflowData(wfNewXML, pickle_path, custom_columns=DEFAULT_WORKFLOW_COLUMNS, existing_workflows=existing_workflows)
 
-            try:
-                with open(pickle_path, "rb") as f:
-                    workflow_data.update(pickle.load(f))
-                f.close()
-                config.logger.info("Loaded workflow data pickle")
+    exportToExcel(FILEPATH, workflow_data)
 
-                config.info("Getting workflow data between now (%s) and %s" % (datetime.datetime.today().strftime('%d/%m/%Y %H:%M'), datetime.datetime.strftime(lastrun, '%d/%m/%Y %H:%M')))
-                params = "&updated_after=" + datetime.datetime.strftime(lastrun, "%Y-%m-%dT%H:%M:%S.%fZ")
-                wfNewXML = getWorkflows(params)
+    wfpath = FILEPATH.replace("ExportedData.xlsx", "Workflow Tracker.xlsx")  # get the finalised tracker not the raw export
 
-            except:
-                forceAll = True
+    return uploadWFTracker(config, wfpath)
 
-        if forceAll or not lastrun: #if could not import, run for all
-            config.info("Generating a tracker for all documents in " + config.project().projectName())
-            # Generate a tracker for ALL documents
-            wfNewXML = getAllWorkflows()
-
-        if len(wfNewXML) == 0:
-            config.warning("No new data found when searching for workflows.")
-            return
-
-        else:
-            config.logger.info(
-                f"Project: {config.project().projectName()}"
-            )
-
-            config.logger.info(
-                f"Pickle: {pickle_path }"
-            )
-            workflow_data = addWorkflowData(wfNewXML, DEFAULT_WORKFLOW_COLUMNS)
-            with open(pickle_path, "wb") as f:
-                pickle.dump(workflow_data, f)
-                config.logger.info("Workflow Data dictionary dumped to pickle file")
-
-            f.close()
-
-            exportToExcel(FILEPATH, workflow_data)
-
-            wfpath = FILEPATH.replace("ExportedData.xlsx",
-                                           "Workflow Tracker.xlsx")  # get the finalised tracker not the raw export
-
-            return uploadWFTracker(config, wfpath)
-
-
-def getAllWorkflows() -> list[Element]:
-    return getWorkflows(params = "")
-
-def getWorkflows(params : str) -> list[Element]:
-    headers = {'Authorization': config.bearer()}
-    url = config.projecturl() + "/workflows?page_size=100000" + params #can you believe it will let you do 100,000 page size, DOUBT - watch this break
-    xml = getAPIResponse(url, headers, "getting workflow information", clear_cache=True) #initial call
-    totalPages : int = int(ElTree.fromstring(xml.strip()).get('TotalPages'))
-    int(ElTree.fromstring(xml.strip()).get('TotalResults'))
-
-    wfReviewsXml = ElTree.fromstring(xml)
-
-    currentPageNum = 1
-    while currentPageNum < totalPages:
-        url = config.projecturl() + "/workflows?page_size=100000&page_number=" + str(currentPageNum)
-        xml = getAPIResponse(url, headers, "getting workflow information (page = %d)" % currentPageNum)
-        wfReviewsXml.extend(ElTree.fromstring(xml))
-
-        currentPageNum += 1
-
-    wfReviewsXml = sorted(wfReviewsXml.findall('SearchResults/Workflow'), key=lambda step: step.find('DocumentNumber').text)
-    config.debug(str(len(wfReviewsXml)))
-    return wfReviewsXml
-
-#Generate a tracker only on the selected documents
-def genTrackerTextFile():
-    #get the documents to search for using the input text file
-    path = config.project().folderroot + "\\b_Workflow\\docsList.txt"
-    file = open(path, "r")
-    textLines = [line.rstrip() for line in file]
-    textLines = textLines[1::]  # remove top info line
-    file.close()
-
-    wfReviewsXml = getAllWorkflows()
-    returnfields = "trackingid,docno,title,revision,author,reviewstatus,reviewSource,vdrcode"
-
-    workflow_data : dict = DEFAULT_WORKFLOW_COLUMNS
-
-    for iLine in textLines:
-        #search up the user's doc number
-        docXml = searchForDoc(config, "docno:" + iLine, returnfields)
-
-        # if 0 search results
-        if docXml == None:
-            config.error("Error - Document could not be found in the register with the number %s" % iLine)
-            continue
-
-        docTitle = docXml.find('Title').text
-        docRevision = docXml.find('Revision').text
-        config.info("Document %s - %s (Current Rev = %s)" % (iLine, docTitle, docRevision))
-
-        docTrackingID = docXml.find('TrackingId').text
-        docWorkflowsXml = searchForWorkflow(wfReviewsXml, docTrackingID)
-        workflow_data = addWorkflowData(docWorkflowsXml, workflow_data, docRevision)
-
-    exportToExcel(config.project().getWFExportDataLocation(), workflow_data)
 
 def uploadWFTracker(config, filepath, force_upload : bool = False):
     if not force_upload:

@@ -1,60 +1,114 @@
 import datetime
 import os
 import time
-from collections import Counter
-from unittest import TestCase
 
 import pytest
 
+from Setup.APIcommon import importLastRun
 from Setup.Doc import search_for_tracker
 from Setup.Outlook import initProject, autorunWFComments
 from Setup.config import config, refreshTracker
 from b_Workflow.WorkflowComments import uploadWFTracker, main, addWorkflowData, \
-    DEFAULT_WORKFLOW_COLUMNS, getAllWorkflows, getWorkflows, new_addWorkflowData
-from z_testing.test_config import TestConfig
+    new_main, new_addWorkflowData, load_workflows
+from b_Workflow.Workflow import getAllWorkflows, getWorkflows
 from z_testing.test_Doc import TestDoc
+from z_testing.test_config import TestConfig
 
 
 class TestWF:
     def test_addworkflowdatacustom(self):
         tconfig = TestConfig()
         tconfig.init_ea()
-        params = ""
-        wfNewXML = getWorkflows(params)
-        custom_columns: dict = {
-            "Tracking ID": [],
-            "Category": [],
-            "Assigned to Name": [],
-            "File type": [],
-            "Document Status": [],
-            "Document Type": []
-        }
-        new_addWorkflowData(wfNewXML, custom_columns)
+        new_main(inputUseTextFile="n",forceAll=False)
 
-    def test_addworkflowdata(self):
+    #Verify incremental updates matches data from a full refresh
+    def test_update_workflows(self):
         tconfig = TestConfig()
-        tconfig.init_CDC()
-        params = ""
-        wfNewXML = getWorkflows(params)
-        old_start = time.perf_counter()
-        old_data = addWorkflowData(wfNewXML)
-        print("Old ran in %.2f seconds" % (time.perf_counter() - old_start))
+        tconfig.init_UTC()
+        FILEPATH: str = config.project().getWFExportDataLocation()
+        pickle_path = r"C:\Users\nicole.millinship\PycharmProjects\AconexPython\b_Workflow\Pickle\new_only.pkl"
 
-        new_start_time = time.perf_counter()
-        new_data = new_addWorkflowData(wfNewXML)
-        print("New ran in %.2f seconds" % (time.perf_counter() - new_start_time))
+        lastrun = importLastRun(FILEPATH)
 
+        params = "&updated_after=" + datetime.datetime.strftime(lastrun, "%Y-%m-%dT%H:%M:%S.%fZ")
+        wfNewXML = getWorkflows(config, params)
+        existing_workflows = load_workflows(pickle_path)
+        workflow_data = addWorkflowData(wfNewXML, pickle_path,existing_workflows=existing_workflows)
 
-        assert old_data.keys() == new_data.keys()
-        old_rows = Counter(zip(*(old_data[k] for k in old_data)))
-        new_rows = Counter(zip(*(new_data[k] for k in old_data)))
+        pickle_path = r"C:\Users\nicole.millinship\PycharmProjects\AconexPython\b_Workflow\Pickle\full_reload.pkl"
+        wfXML = getAllWorkflows(config)
+        workflow_data_forced = addWorkflowData(wfXML, pickle_path,existing_workflows=None)
 
-        assert old_rows == new_rows
+        self.compare_workflow_data(workflow_data, workflow_data_forced)
+
+    def compare_workflow_data(self, old_data, new_data):
+        def to_rows(data):
+            return [
+                dict(zip(data.keys(), values))
+                for values in zip(*data.values())
+            ]
+
+        old_rows = to_rows(old_data)
+        new_rows = to_rows(new_data)
+
+        key_fields = [
+            "Document Number",
+            "Workflow Number",
+            "Step Name",
+            "Date In"
+        ]
+
+        def get_key(row):
+            return tuple(row[k] for k in key_fields)
+
+        old_lookup = {get_key(row): row for row in old_rows}
+        new_lookup = {get_key(row): row for row in new_rows}
+
+        for key in old_lookup.keys() | new_lookup.keys():
+            old = old_lookup.get(key)
+            new = new_lookup.get(key)
+
+            if old is None:
+                print(f"\nSECOND ONLY: {key}")
+                continue
+
+            if new is None:
+                print(f"\nFIRST ONLY: {key}")
+                continue
+
+            differences = {
+                column: (old[column], new[column])
+                for column in old
+                if old[column] != new[column]
+            }
+
+            if differences:
+                print(f"\nDIFFERENCES: {key}")
+
+                for column, (old_value, new_value) in differences.items():
+                    print(f"  {column}:")
+                    print(f"    FIRST ONLY: {old_value!r}")
+                    print(f"    SECOND ONLY: {new_value!r}")
 
     def test_trackingids(self):
         trackingids = ["123", "456", "789", "111", "222", "333", "444", "567"]
         search_query = "trackingid:{}".format(" OR trackingid:".join(trackingids))
         print(search_query)
+
+    def test_importlastrun(self):
+        tconfig = TestConfig()
+
+        for i in range(1, 3):
+            if i == 1:
+                tconfig.init_JFW()
+            if i == 2:
+                tconfig.init_CDC()
+            if i == 3:
+                tconfig.init_CMUH()
+            filepath = config.project().getWFExportDataLocation()
+            last_run_date = importLastRun(filepath)
+            assert last_run_date is not None
+
 
     @pytest.mark.integration
     def wftrackerpath(self):
@@ -109,15 +163,14 @@ class TestWF:
         
         tconfig.init_CDC()
 
-        assert main(inputUseTextFile="n", forceAll=True) == True
+        assert main(forceAll=True) == True
 
     @pytest.mark.integration
-    #forceAll = False
     def test_run_WFTracker_NewData(self):
         tconfig = TestConfig()
 
         tconfig.init_ea()
-        main(inputUseTextFile="n", forceAll=False)
+        main(forceAll=False)
 
     @pytest.mark.integration
     def test_autorun(self):

@@ -238,11 +238,12 @@ def importLastRun(filename : str) -> datetime.datetime | None:
         return None
 
     try:
-        if type(excelDataDF.loc[0]["Date Generated"]) == str:
-            return datetime.datetime.strptime(excelDataDF.loc[0]["Date Generated"], "%d/%m/%Y %H:%M")
+        value = excelDataDF.loc[0]["Date Generated"]
+        if isinstance(value, str):
+            return datetime.strptime(value, "%d/%m/%Y %H:%M")
 
-        elif type(excelDataDF.loc[0]["Date Generated"]) == pandas.Timestamp():
-            return excelDataDF.loc[0]["Date Generated"].to_pydatetime()
+        elif isinstance(value, pandas.Timestamp):
+            return value.to_pydatetime()
 
         else:
             raise Exception
