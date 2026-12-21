@@ -18,8 +18,6 @@ from Setup.APIcommon import getPages, postAPIFile, et_findtagtext, session, getA
 from Setup.Directory import findMailingGroups, addUserIds
 from Setup.FormField import AconexFormField, createxmltemplate
 from Setup.Mail import openDraftLink
-from Setup.config import config
-
 
 class Document:
     def __init__(self, trackingid):
@@ -323,7 +321,6 @@ def registerTransmittal(config, docid: str):
     touserid = root.find('ToUserId')
     root.remove(touserid)
     addUserIds(root,'ToUserId', userIds)
-
     ET.indent(root, space="", level=0)
 
     xmldata = ("--myboundary\nContent-Type: application/vnd.aconex.mail.v3+xml\n\n" +
@@ -357,7 +354,7 @@ def map_regxml(list_doc_name : str) -> str:
 #This cannot edit the document number as the number cannot be passed as a field to supersede
 #This will create a new version number
 #TODO - add file reversions
-def revert_docs(date_of_modifications: DateTime):
+def revert_docs(config: Config, date_of_modifications: DateTime):
     searchterm = "registered:{}".format(date_of_modifications.strftime("%Y%m%d"))
     formatted_time = date_of_modifications.strftime("%Y-%m-%dT%H:%M") #this is used to check the modifications match the exact time inputted
 

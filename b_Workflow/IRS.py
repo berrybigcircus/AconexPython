@@ -6,7 +6,8 @@ import pickle
 from Setup.APIcommon import et_findtagtext, cleanOrgName
 from Setup.Doc import searchForDocs
 from Setup.config import config
-from b_Workflow.WorkflowComments import COLUMN_MAP, wf_get_doc_num, exportToExcel, getAllWorkflows, addWorkflowData
+from b_Workflow.WorkflowComments import COLUMN_MAP, wf_get_doc_num, exportToExcel, addWorkflowData
+from b_Workflow.Workflow import getAllWorkflows
 
 
 def main():
@@ -21,7 +22,7 @@ def main():
     "Document Type": []
     }
 
-    wf_reviews_xml = getAllWorkflows()
+    wf_reviews_xml = getAllWorkflows(config)
     workflow_data = addWorkflowData(wf_reviews_xml, custom_columns, CDC_IRS_filter)
 
     #Use HBDC All Docs to get all docs first

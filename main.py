@@ -28,7 +28,7 @@ def directoryMain(createdirectory : bool = False):
 
 
 def WFCommsMain():
-    WorkflowComments.main(inputUseTextFile="n", forceAll=False)
+    WorkflowComments.main(forceAll=False)
     #IRS.main()
     #WorkflowComments.main(inputUseTextFile=input("Generate from docsList.txt? (Y/N): ").lower())
 

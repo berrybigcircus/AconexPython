@@ -141,7 +141,7 @@ def autorunWFComments(debug : bool, projectname : str) -> bool:
     if projectname == "CDC":
         IRS.main()
     else:
-        WorkflowComments.main(inputUseTextFile="n", forceAll=False)
+        WorkflowComments.main(forceAll=False)
     config.info("WorkflowComments ran successfully.")
     return True
 
