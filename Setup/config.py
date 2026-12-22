@@ -5,6 +5,8 @@ import pathlib
 import sys
 import time
 
+from Setup import FormField
+
 if sys.platform == "win32":
     import pywintypes
 

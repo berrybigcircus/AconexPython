@@ -15,6 +15,7 @@ from z_testing.test_config import TestConfig
 
 
 class TestWF:
+    @pytest.mark.integration
     def test_addworkflowdatacustom(self):
         tconfig = TestConfig()
         tconfig.init_ea()

@@ -9,7 +9,7 @@ from Setup.Doc import getDocumentLink, searchForDoc, create_doc_xml, searchForDo
 from Setup.FormField import createxmltemplate
 from Setup.config import config
 from z_testing.test_config import TestConfig
-
+from unittest.mock import patch
 
 class TestDoc(TestCase):
     @pytest.mark.integration
@@ -141,7 +141,7 @@ class TestDoc(TestCase):
     def test_revert_docs(self):
         tconfig = TestConfig()
         tconfig.init_CMUH()
-
         date = datetime(2026, 11, 27, 11, 24, tzinfo=timezone.utc)
-        revert_docs(date)
+        with patch("builtins.input", return_value="N"):
+            revert_docs(config, date)
 
