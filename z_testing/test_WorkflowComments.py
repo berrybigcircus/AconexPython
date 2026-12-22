@@ -18,9 +18,10 @@ class TestWF:
     def test_addworkflowdatacustom(self):
         tconfig = TestConfig()
         tconfig.init_ea()
-        main(inputUseTextFile="n",forceAll=False)
+        main(forceAll=False)
 
     #Verify incremental updates matches data from a full refresh
+    @pytest.mark.integration
     def test_update_workflows(self):
         tconfig = TestConfig()
         tconfig.init_UTC()
@@ -94,6 +95,7 @@ class TestWF:
         search_query = "trackingid:{}".format(" OR trackingid:".join(trackingids))
         print(search_query)
 
+    @pytest.mark.integration
     def test_importlastrun(self):
         tconfig = TestConfig()
 

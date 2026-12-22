@@ -332,6 +332,7 @@ def main(forceAll : bool = True):
 
     if len(wfNewXML) == 0:
         config.warning("No new data found when searching for workflows.")
+        #TODO update lastrun date and time to now
         return
 
     else:
