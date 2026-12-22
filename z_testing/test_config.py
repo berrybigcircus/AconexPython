@@ -42,6 +42,9 @@ class TestConfig(TestCase):
     def init_FS1018(self):
         init(UK1setup.bearer, UK1setup.env, debug=["DfE Wisbech", "268454433", "FS1018"])
 
+    def init_TCZ(self):
+        init(UK1setup.bearer, UK1setup.env, debug=["TWZ", "268456598", "Twycross Zoo"])
+
     def test_create(self) -> Config:
         self.init_ea()
         assert Config()

@@ -143,5 +143,5 @@ class TestDoc(TestCase):
         tconfig.init_CMUH()
 
         date = datetime(2026, 11, 27, 11, 24, tzinfo=timezone.utc)
-        revert_docs(date)
+        revert_docs(config, date)
 

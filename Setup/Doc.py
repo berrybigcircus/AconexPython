@@ -45,6 +45,25 @@ class Document:
 
         return obj
 
+    @classmethod
+    def from_doc_metadata(cls, full_docxml, trackingid):
+        obj = cls(trackingid)
+        assert full_docxml is not None
+        obj.populate_from_doc_metadata(full_docxml)
+        return obj
+
+    def populate_from_doc_metadata(self, full_docxml):
+        self.status = et_findtagtext(full_docxml, "DocumentStatus", is_optional=False)
+        self.number = et_findtagtext(full_docxml, "DocumentNumber", is_optional=False)
+        self.title = et_findtagtext(full_docxml, "Title", is_optional=False)
+        self.createdby = cleanOrgName(et_findtagtext(full_docxml, "Author", is_optional=False))
+        self.reviewstatus = et_findtagtext(full_docxml, "ReviewStatus", is_optional=True)
+        self.doctype = et_findtagtext(full_docxml, "DocumentType", is_optional=False)
+        self.filetype = et_findtagtext(full_docxml, "FileType", is_optional=False)
+        self.revision = et_findtagtext(full_docxml, 'Revision', is_optional=False) #CURRENT doc revision
+        self.filename = et_findtagtext(full_docxml, "Filename", is_optional=True) #current filename
+        self.filesize = et_findtagtext(full_docxml, "FileSize", is_optional=True) #current filesize
+
     def populate_from_workflow(self, docxml, custom_formfields):
         self.status = et_findtagtext(docxml, "DocumentStatus", is_optional=False)
         self.number = et_findtagtext(docxml, "DocumentNumber", is_optional=False)
@@ -163,6 +182,10 @@ def view_doc_metadata(config, docid):
     response = getAPIResponse(url, headers, "viewing document metadata")
     root = ET.fromstring(response)
     return root
+
+#format the return_field parameter based on the required doc fields
+def get_return_doc_fields(config) -> str:
+    return "trackingid,"+",".join([df.search_field() for df in config.required_return_doc_fields()])
 
 def search_for_tracker(config, filepath : str, docnumber: str, dategen: str, silent : bool = True) -> bool:
     # check if tracker exists already
