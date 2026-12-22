@@ -8,8 +8,7 @@ from Setup.APIcommon import importLastRun
 from Setup.Doc import search_for_tracker
 from Setup.Outlook import initProject, autorunWFComments
 from Setup.config import config, refreshTracker
-from b_Workflow.WorkflowComments import uploadWFTracker, main, addWorkflowData, \
-    new_main, new_addWorkflowData, load_workflows
+from b_Workflow.WorkflowComments import uploadWFTracker, main, addWorkflowData,load_workflows
 from b_Workflow.Workflow import getAllWorkflows, getWorkflows
 from z_testing.test_Doc import TestDoc
 from z_testing.test_config import TestConfig
