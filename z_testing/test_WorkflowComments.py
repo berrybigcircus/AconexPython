@@ -18,7 +18,7 @@ class TestWF:
     def test_addworkflowdatacustom(self):
         tconfig = TestConfig()
         tconfig.init_ea()
-        new_main(inputUseTextFile="n",forceAll=False)
+        main(inputUseTextFile="n",forceAll=False)
 
     #Verify incremental updates matches data from a full refresh
     def test_update_workflows(self):
